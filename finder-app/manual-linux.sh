@@ -92,13 +92,29 @@ ${CROSS_COMPILE}readelf -lW ${BUSYBOX_BIN} | grep "Requesting program interprete
 ${CROSS_COMPILE}readelf -dW ${BUSYBOX_BIN} | grep "NEEDED"
 
 # Add library dependencies to rootfs
+install_shared_object() {
+    local src="$1"
+    local dst_dir="$2"
+    local link_name="$3"
+    local real_src
+    local real_name
+
+    real_src="$(readlink -f "${src}")"
+    real_name="$(basename "${real_src}")"
+
+    install -D "${real_src}" "${dst_dir}/${real_name}"
+    if [ "${real_name}" != "${link_name}" ]; then
+        ln -sf "${real_name}" "${dst_dir}/${link_name}"
+    fi
+}
+
 INTERPRETER_PATH=$(${CROSS_COMPILE}readelf -lW ${BUSYBOX_BIN} | awk -F': |]' '/Requesting program interpreter/ {print $2}')
 INTERPRETER_SRC="$(${CROSS_COMPILE}gcc -print-file-name="$(basename "${INTERPRETER_PATH}")")"
 if [ -z "${INTERPRETER_SRC}" ] || [ "${INTERPRETER_SRC}" = "$(basename "${INTERPRETER_PATH}")" ]; then
     echo "Missing interpreter $(basename "${INTERPRETER_PATH}") in toolchain search path"
     exit 1
 fi
-install -D "${INTERPRETER_SRC}" "${OUTDIR}/rootfs${INTERPRETER_PATH}"
+install_shared_object "${INTERPRETER_SRC}" "${OUTDIR}/rootfs$(dirname "${INTERPRETER_PATH}")" "$(basename "${INTERPRETER_PATH}")"
 
 for library in $(${CROSS_COMPILE}readelf -dW ${BUSYBOX_BIN} | awk -F'[][]' '/NEEDED/ { print $2 }' | sort -u); do
     library_path="$(${CROSS_COMPILE}gcc -print-file-name="${library}")"
@@ -106,7 +122,7 @@ for library in $(${CROSS_COMPILE}readelf -dW ${BUSYBOX_BIN} | awk -F'[][]' '/NEE
         echo "Missing library ${library} in toolchain search path"
         exit 1
     fi
-    install -D "${library_path}" "${OUTDIR}/rootfs/lib/${library}"
+    install_shared_object "${library_path}" "${OUTDIR}/rootfs/lib" "${library}"
 done
 
 # Make device nodes
