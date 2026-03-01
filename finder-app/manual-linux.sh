@@ -108,6 +108,15 @@ install_shared_object() {
     fi
 }
 
+library_target_dir() {
+    local src="$1"
+
+    case "${src}" in
+        */lib64/*) echo "${OUTDIR}/rootfs/lib64" ;;
+        *) echo "${OUTDIR}/rootfs/lib" ;;
+    esac
+}
+
 INTERPRETER_PATH=$(${CROSS_COMPILE}readelf -lW ${BUSYBOX_BIN} | awk -F': |]' '/Requesting program interpreter/ {print $2}')
 INTERPRETER_SRC="$(${CROSS_COMPILE}gcc -print-file-name="$(basename "${INTERPRETER_PATH}")")"
 if [ -z "${INTERPRETER_SRC}" ] || [ "${INTERPRETER_SRC}" = "$(basename "${INTERPRETER_PATH}")" ]; then
@@ -122,7 +131,7 @@ for library in $(${CROSS_COMPILE}readelf -dW ${BUSYBOX_BIN} | awk -F'[][]' '/NEE
         echo "Missing library ${library} in toolchain search path"
         exit 1
     fi
-    install_shared_object "${library_path}" "${OUTDIR}/rootfs/lib" "${library}"
+    install_shared_object "${library_path}" "$(library_target_dir "${library_path}")" "${library}"
 done
 
 # Make device nodes
