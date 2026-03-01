@@ -14,4 +14,4 @@ writer.o: writer.c
 
 # Remove the writer binary and all object files
 clean:
-	rm -f writer *.o
+	/bin/rm -f writer *.o
